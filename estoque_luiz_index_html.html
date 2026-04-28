@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Estoque Luiz</title>
+<style>
+body{font-family:Arial,sans-serif;margin:0;background:#f5f5f5}
+.container{max-width:500px;margin:auto;padding:15px}
+h1{text-align:center;color:#333}
+.btn{width:100%;padding:15px;margin:8px 0;border:none;border-radius:8px;font-size:18px;color:white;font-weight:bold;cursor:pointer}
+.entrada{background:#28a745}.saida{background:#dc3545}.estoque{background:#007bff}
+input,select{width:100%;padding:12px;margin:6px 0;border:1px solid #ccc;border-radius:6px;box-sizing:border-box;font-size:16px}
+table{width:100%;border-collapse:collapse;margin-top:15px;font-size:14px;background:white}
+th,td{border:1px solid #ddd;padding:8px;text-align:left}
+.vencido{background:#ffcccc}.atencao{background:#fff3cd}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Almoxarifado</h1>
+  <button class="btn entrada" onclick="show('form','Entrada')">+ Entrada</button>
+  <button class="btn saida" onclick="show('form','Saída')">- Saída</button>
+  <button class="btn estoque" onclick="show('lista');render()">Ver Estoque</button>
+
+  <div id="form" class="hide">
+    <h2 id="titulo"></h2>
+    <select id="categoria">
+      <option>Cozinha</option><option>Salgados</option><option>Lanche</option>
+      <option>Confeitaria</option><option>Doceria</option><option>Eventos</option>
+    </select>
+    <input id="produto" placeholder="Produto">
+    <input id="lote" placeholder="Lote">
+    <input id="validade" type="date">
+    <input id="qtd" type="number" placeholder="Quantidade">
+    <button class="btn entrada" onclick="salvar()">Salvar</button>
+    <button class="btn" style="background:#6c757d" onclick="show('home')">Voltar</button>
+  </div>
+
+  <div id="lista" class="hide">
+    <h2>Estoque Atual</h2>
+    <select id="filtro" onchange="render()">
+      <option value="">Todas Categorias</option>
+      <option>Cozinha</option><option>Salgados</option><option>Lanche</option>
+      <option>Confeitaria</option><option>Doceria</option><option>Eventos</option>
+    </select>
+    <table id="tabela"></table>
+    <button class="btn" style="background:#6c757d" onclick="show('home')">Voltar</button>
+    <button class="btn estoque" onclick="exportar()">Exportar CSV</button>
+  </div>
+</div>
+
+<script>
+let tipoAtual='';
+let dados=JSON.parse(localStorage.getItem('estoque')||'[]');
+
+function show(t,tipo){
+  document.getElementById('form').classList.add('hide');
+  document.getElementById('lista').classList.add('hide');
+  if(t==='form'){
+    document.getElementById('form').classList.remove('hide');
+    tipoAtual=tipo;
+    document.getElementById('titulo').innerText=tipo;
+  }
+  if(t==='lista') document.getElementById('lista').classList.remove('hide');
+  if(t==='home') document.querySelectorAll('input').forEach(i=>i.value='');
+}
+
+function salvar(){
+  const item={
+    categoria:document.getElementById('categoria').value,
+    produto:document.getElementById('produto').value,
+    lote:document.getElementById('lote').value,
+    validade:document.getElementById('validade').value,
+    qtd:parseFloat(document.getElementById('qtd').value)*(tipoAtual==='Entrada'?1:-1)
+  };
+
+  if(!item.produto||!item.qtd){
+    alert('Preencha produto e quantidade');
+    return;
+  }
+
+  dados.push(item);
+  localStorage.setItem('estoque',JSON.stringify(dados));
+  alert('Salvo com sucesso!');
+  show('home');
+}
+
+function render(){
+  const filtro=document.getElementById('filtro').value;
+  const saldos={};
+
+  dados.forEach(d=>{
+    const key=d.categoria+'|'+d.produto+'|'+d.lote+'|'+d.validade;
+    if(!saldos[key]) saldos[key]={...d,qtd:0};
+    saldos[key].qtd+=d.qtd;
+  });
+
+  let html='<tr><th>Categoria</th><th>Produto</th><th>Lote</th><th>Validade</th><th>Qtd</th></tr>';
+
+  Object.values(saldos).forEach(s=>{
+    if(s.qtd<=0) return;
+    if(filtro && s.categoria!==filtro) return;
+
+    const dias=Math.ceil((new Date(s.validade)-new Date())/86400000);
+    const cls=dias<0?'vencido':dias<=30?'atencao':'';
+
+    html+=`<tr class="${cls}"><td>${s.categoria}</td><td>${s.produto}</td><td>${s.lote}</td><td>${s.validade}</td><td>${s.qtd}</td></tr>`;
+  });
+
+  document.getElementById('tabela').innerHTML=html;
+}
+
+function exportar(){
+  const csv='Categoria,Produto,Lote,Validade,Qtd\n'+dados.map(d=>`${d.categoria},${d.produto},${d.lote},${d.validade},${d.qtd}`).join('\n');
+  const blob=new Blob([csv],{type:'text/csv'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='estoque.csv';
+  a.click();
+}
+</script>
+</body>
+</html>
